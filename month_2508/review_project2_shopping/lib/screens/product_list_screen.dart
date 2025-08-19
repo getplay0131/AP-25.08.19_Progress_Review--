@@ -8,13 +8,16 @@
 //   - 가격 범위 슬라이더로 직관적 필터링
 //   - 정렬 옵션으로 사용자 맞춤 탐색 지원
 //   - Shimmer 로딩 효과로 사용자 경험 개선
+//   - Flexible 사용으로 오버플로우 방지
 // ============================================================================
+
 import 'package:flutter/material.dart';
 import 'package:review_project2_shopping/models/cart_provider.dart';
 import 'package:review_project2_shopping/models/product.dart';
 import 'package:provider/provider.dart';
 import 'package:review_project2_shopping/models/favorite_provider.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:review_project2_shopping/utils/app_theme.dart';
 
 // 정렬 옵션 열거형
 enum SortOption {
@@ -22,7 +25,7 @@ enum SortOption {
   priceAsc('가격 낮은순'),
   priceDesc('가격 높은순'),
   stock('재고순'),
-  popularity('인기순'); // 좋아요 수 기준
+  popularity('인기순');
 
   const SortOption(this.displayName);
   final String displayName;
@@ -36,6 +39,13 @@ class ProductListScreen extends StatefulWidget {
 }
 
 class _ProductListScreenState extends State<ProductListScreen> {
+  @override
+  void didChangeDependencies() {
+    // TODO: implement didChangeDependencies
+    setState(() {});
+    super.didChangeDependencies();
+  }
+
   // ------------------------------ 카테고리 한/영 매핑 ------------------------------
   final Map<category, String> categoryKor = {
     category.ELECTRONICS: '전자제품',
@@ -47,39 +57,23 @@ class _ProductListScreenState extends State<ProductListScreen> {
   };
 
   // ------------------------------ 상태 필드 ------------------------------
-  List<product> productList = []; // 전체 상품 원본
-  List<product> filteredList = []; // 현재 필터된 결과
+  List<product> productList = [];
+  List<product> filteredList = [];
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _searchController = TextEditingController();
-  String _errorMessage = ''; // 검색 에러 메시지
+  String _errorMessage = '';
+  bool _showFilters = false; // 필터 보기 토글 상태
 
-  // 다중 카테고리 선택
-  Set<category> selectedCategories = {}; // 빈 Set = 전체 선택
-
-  // 가격 범위 필터
+  Set<category> selectedCategories = {};
   RangeValues _priceRange = const RangeValues(0, 50000);
   final double _minPrice = 0;
   final double _maxPrice = 50000;
-
-  // 정렬 옵션
   SortOption _currentSort = SortOption.name;
+  bool showFavoritesOnly = false;
+  bool _isLoading = false;
 
-  bool showFavoritesOnly = false; // 좋아요 필터 여부
-  bool _isLoading = false; // 로딩 상태
-
-  // 임시 상품 (null ID 대비 안전장치)
-  product tempProduct = product(
-    productId: '000',
-    productName: '임시 상품',
-    price: 0,
-    stock: 0,
-    description: '임시 상품 설명',
-    categoryType: category.ELECTRONICS,
-  );
-
-  // 다양한 카테고리와 가격대의 상품들로 확장 - 각기 다른 이미지 사용
+  // 상품 데이터
   final List<product> initialProducts = [
-    // 전자제품
     product(
       productId: '001',
       productName: '갤럭시 월페이퍼',
@@ -108,8 +102,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
       categoryType: category.ELECTRONICS,
       imageUrl: 'assets/imgs/66cbeee9e3b27363073aedc4512fe6a6.jpg',
     ),
-
-    // 뷰티
     product(
       productId: '002',
       productName: '뷰티 화보집',
@@ -146,8 +138,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
       categoryType: category.BEAUTY,
       imageUrl: 'assets/imgs/Seul_박보영_맥심21.jpg',
     ),
-
-    // 스포츠
     product(
       productId: '005',
       productName: '포카리 컬렉션 06',
@@ -184,8 +174,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
       categoryType: category.SPORTS,
       imageUrl: 'assets/imgs/Seul_포카리BH_츄14.jpg',
     ),
-
-    // 의류
     product(
       productId: '012',
       productName: '캐주얼 후드티',
@@ -204,8 +192,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
       categoryType: category.CLOTHING,
       imageUrl: 'assets/imgs/9954DA505D25EA541A.jpg',
     ),
-
-    // 홈
     product(
       productId: '014',
       productName: '아로마 캔들',
@@ -224,8 +210,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
       categoryType: category.HOME,
       imageUrl: 'assets/imgs/m_20200316013238_tuvglfxp.jpg',
     ),
-
-    // 장난감
     product(
       productId: '016',
       productName: '퍼즐 게임',
@@ -237,7 +221,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
     ),
   ];
 
-  // ------------------------------ 라이프사이클 ------------------------------
   @override
   void initState() {
     super.initState();
@@ -246,30 +229,23 @@ class _ProductListScreenState extends State<ProductListScreen> {
     _simulateInitialLoading();
   }
 
-  // 초기 로딩 시뮬레이션 (Shimmer 효과 시연)
   void _simulateInitialLoading() async {
     setState(() => _isLoading = true);
-    await Future.delayed(const Duration(milliseconds: 800)); // 0.8초 로딩
-    if (mounted) {
-      setState(() => _isLoading = false);
-    }
+    await Future.delayed(const Duration(milliseconds: 800));
+    if (mounted) setState(() => _isLoading = false);
   }
 
-  // ------------------------------ 검증 로직 ------------------------------
   bool validateSearch(String keyword) => keyword.trim().length >= 2;
 
-  // ------------------------------ 필터링 및 정렬 로직 ------------------------------
   void _applyFiltersAndSort() {
     List<product> result = List.from(productList);
 
-    // 1. 카테고리 필터 (다중 선택)
     if (selectedCategories.isNotEmpty) {
       result = result
           .where((p) => selectedCategories.contains(p.categoryType))
           .toList();
     }
 
-    // 2. 가격 범위 필터
     result = result
         .where(
           (p) =>
@@ -277,7 +253,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
         )
         .toList();
 
-    // 3. 검색 키워드 필터
     final keyword = _searchController.text.trim();
     if (keyword.isNotEmpty && validateSearch(keyword)) {
       final kwLower = keyword.toLowerCase();
@@ -295,7 +270,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
       }).toList();
     }
 
-    // 4. 좋아요 필터
     if (showFavoritesOnly) {
       final favoriteProvider = Provider.of<FavoriteProvider>(
         context,
@@ -306,7 +280,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
           .toList();
     }
 
-    // 5. 정렬 적용
     _sortProducts(result);
 
     setState(() {
@@ -332,13 +305,11 @@ class _ProductListScreenState extends State<ProductListScreen> {
         products.sort((a, b) => b.getStock.compareTo(a.getStock));
         break;
       case SortOption.popularity:
-        // 좋아요 수 기준 정렬 (임시로 이름 역순)
         products.sort((a, b) => b.getProductName.compareTo(a.getProductName));
         break;
     }
   }
 
-  // ------------------------------ 검색 실행 ------------------------------
   void performSearch() {
     _applyFiltersAndSort();
     if (filteredList.isEmpty && _searchController.text.trim().isNotEmpty) {
@@ -348,16 +319,22 @@ class _ProductListScreenState extends State<ProductListScreen> {
     }
   }
 
-  // ------------------------------ Shimmer 로딩 위젯 ------------------------------
+  void navigateToProductContentScreen(product selectedProduct) =>
+      Navigator.pushNamed(
+        context,
+        '/productContent',
+        arguments: {'product': selectedProduct},
+      );
+
   Widget _buildShimmerGrid() {
     return GridView.builder(
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: 0.75,
+        childAspectRatio: 0.8,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
       ),
-      itemCount: 6, // 적당한 수의 스켈레톤
+      itemCount: 6,
       itemBuilder: (context, index) => Shimmer.fromColors(
         baseColor: Colors.grey[300]!,
         highlightColor: Colors.grey[100]!,
@@ -393,7 +370,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
     );
   }
 
-  // ------------------------------ 검색 Form ------------------------------
   Widget _buildSearchForm() => Form(
     key: _formKey,
     child: Container(
@@ -442,15 +418,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
     ),
   );
 
-  // ------------------------------ 상세 화면 이동 ------------------------------
-  void navigateToProductContentScreen(product selectedProduct) =>
-      Navigator.pushNamed(
-        context,
-        '/productContent',
-        arguments: {'product': selectedProduct},
-      );
-
-  // ------------------------------ 다중 카테고리 Chip 빌더 ------------------------------
   Widget _buildMultiCategoryChips() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -463,7 +430,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
         spacing: 8,
         runSpacing: 4,
         children: [
-          // 전체 선택/해제 버튼
           FilterChip(
             label: Text(
               '전체 ${selectedCategories.isEmpty ? '선택' : '해제'}',
@@ -483,7 +449,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
               });
             },
           ),
-          // 개별 카테고리 선택
           ...category.values.map(
             (cat) => FilterChip(
               label: Text(categoryKor[cat]!),
@@ -508,7 +473,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
     ],
   );
 
-  // ------------------------------ 가격 범위 슬라이더 빌더 ------------------------------
   Widget _buildPriceRangeSlider() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -534,7 +498,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
           activeTrackColor: Colors.blue[300],
           inactiveTrackColor: Colors.grey[300],
           thumbColor: Colors.blue,
-          overlayColor: Colors.blue.withOpacity(0.2),
+          overlayColor: Colors.blue.withValues(alpha: 0.2),
           valueIndicatorColor: Colors.blue,
           rangeValueIndicatorShape:
               const PaddleRangeSliderValueIndicatorShape(),
@@ -548,18 +512,13 @@ class _ProductListScreenState extends State<ProductListScreen> {
             '₩${_priceRange.start.round()}',
             '₩${_priceRange.end.round()}',
           ),
-          onChanged: (values) {
-            setState(() => _priceRange = values);
-          },
-          onChangeEnd: (values) {
-            _applyFiltersAndSort();
-          },
+          onChanged: (values) => setState(() => _priceRange = values),
+          onChangeEnd: (values) => _applyFiltersAndSort(),
         ),
       ),
     ],
   );
 
-  // ------------------------------ 좋아요 필터 빌더 ------------------------------
   Widget _buildFavoriteFilter() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     decoration: BoxDecoration(
@@ -601,7 +560,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
     ),
   );
 
-  // ------------------------------ 빈 상태 위젯 빌더 ------------------------------
   Widget _buildEmptyState() => Center(
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -646,49 +604,41 @@ class _ProductListScreenState extends State<ProductListScreen> {
     ),
   );
 
-  // ------------------------------ 상품 그리드 빌더 ------------------------------
-  Widget _buildProductGrid() => Consumer<FavoriteProvider>(
-    builder: (context, favoriteProvider, child) {
-      return GridView.builder(
-        padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          childAspectRatio: 0.7,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-        ),
-        itemCount: filteredList.length,
-        itemBuilder: (context, index) {
-          final item = filteredList[index];
-          final isFav = favoriteProvider.isFavorite(item.getProductId);
+  Widget _buildProductGrid() {
+    return Consumer<FavoriteProvider>(
+      builder: (context, favoriteProvider, child) {
+        return GridView.builder(
+          padding: const EdgeInsets.all(AppTheme.spacingM),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            childAspectRatio: 0.7, // 0.8에서 0.7로 낮춰서 카드 높이 증가
+            crossAxisSpacing: AppTheme.spacingM,
+            mainAxisSpacing: AppTheme.spacingM,
+          ),
+          itemCount: filteredList.length,
+          itemBuilder: (context, index) {
+            final item = filteredList[index];
+            final isFav = favoriteProvider.isFavorite(item.getProductId);
 
-          return Card(
-            elevation: 4,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => navigateToProductContentScreen(item),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 상품 이미지 영역
-                  Expanded(
-                    flex: 3,
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(16),
-                        ),
-                        color: Colors.grey[200],
-                      ),
+            return Card(
+              elevation: AppTheme.elevationMedium,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.radiusL),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppTheme.radiusL),
+                onTap: () => navigateToProductContentScreen(item),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 상품 이미지 영역 - 65%
+                    Expanded(
+                      flex: 65,
                       child: Stack(
                         children: [
                           ClipRRect(
                             borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(16),
+                              top: Radius.circular(AppTheme.radiusL),
                             ),
                             child: item.getImageUrl.isNotEmpty
                                 ? Image.asset(
@@ -696,71 +646,66 @@ class _ProductListScreenState extends State<ProductListScreen> {
                                     fit: BoxFit.cover,
                                     width: double.infinity,
                                     height: double.infinity,
-                                    errorBuilder: (context, error, stackTrace) {
-                                      return Center(
-                                        child: Icon(
-                                          Icons.image_not_supported,
-                                          color: Colors.grey[400],
-                                          size: 40,
-                                        ),
-                                      );
-                                    },
                                   )
-                                : Center(
-                                    child: Icon(
-                                      Icons.image,
-                                      color: Colors.grey[400],
-                                      size: 40,
+                                : Container(
+                                    color: AppTheme.backgroundColor,
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.image,
+                                        size: 24,
+                                        color: Colors.grey,
+                                      ),
                                     ),
                                   ),
                           ),
-                          // 좋아요 버튼 (우상단)
+                          // 좋아요 버튼
                           Positioned(
-                            top: 8,
-                            right: 8,
+                            top: 4,
+                            right: 4,
                             child: Container(
+                              width: 24,
+                              height: 24,
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.9),
+                                color: Colors.white.withValues(alpha: 0.9),
                                 shape: BoxShape.circle,
                               ),
                               child: IconButton(
+                                padding: EdgeInsets.zero,
+                                iconSize: 12,
                                 icon: Icon(
                                   isFav
                                       ? Icons.favorite
                                       : Icons.favorite_border,
-                                  color: isFav ? Colors.red : Colors.grey[600],
-                                  size: 20,
+                                  color: isFav ? Colors.red : Colors.grey,
                                 ),
                                 onPressed: () {
                                   favoriteProvider.toggleFavorite(
                                     item.getProductId,
                                   );
-                                  if (showFavoritesOnly) {
-                                    _applyFiltersAndSort();
-                                  }
+                                  if (showFavoritesOnly) _applyFiltersAndSort();
                                 },
                               ),
                             ),
                           ),
-                          // 카테고리 태그 (좌상단)
+                          // 카테고리 태그
                           Positioned(
-                            top: 8,
-                            left: 8,
+                            top: 4,
+                            left: 4,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
+                                horizontal: 3,
+                                vertical: 1,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.blue.withOpacity(0.9),
-                                borderRadius: BorderRadius.circular(12),
+                                color: Colors.blue.withValues(alpha: 0.9),
+                                borderRadius: BorderRadius.circular(3),
                               ),
                               child: Text(
                                 categoryKor[item.categoryType] ?? '',
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 10,
                                   fontWeight: FontWeight.w500,
+                                  fontSize: 6,
                                 ),
                               ),
                             ),
@@ -768,103 +713,97 @@ class _ProductListScreenState extends State<ProductListScreen> {
                         ],
                       ),
                     ),
-                  ),
-                  // 상품 정보 영역
-                  Expanded(
-                    flex: 2,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.getProductName,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black87,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                    // 상품 정보 영역 - 35% (MainAxisAlignment.spaceEvenly로 자연스러운 간격)
+                    Expanded(
+                      flex: 35,
+                      child: Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            Text(
+                              item.getProductName,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                color: Colors.black87,
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                item.getDescription,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey[600],
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              item.getDescription,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Colors.grey,
                               ),
-                            ],
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '₩${item.getPrice}',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.green,
-                                ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              '₩${item.getPrice}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: Colors.green,
                               ),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
+                            ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
                                     '재고: ${item.getStock}개',
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 9,
                                       color: item.getStock > 10
-                                          ? Colors.blue[600]
-                                          : Colors.orange[600],
+                                          ? Colors.blue
+                                          : Colors.orange,
                                       fontWeight: FontWeight.w500,
                                     ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  if (item.getStock <= 10)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
+                                ),
+                                if (item.getStock <= 10) ...[
+                                  const SizedBox(width: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.orange.withValues(
+                                        alpha: 0.2,
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.orange[100],
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        '품절임박',
-                                        style: TextStyle(
-                                          fontSize: 9,
-                                          color: Colors.orange[700],
-                                          fontWeight: FontWeight.bold,
-                                        ),
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                    child: const Text(
+                                      '품절임박',
+                                      style: TextStyle(
+                                        color: Colors.orange,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 7,
                                       ),
                                     ),
+                                  ),
                                 ],
-                              ),
-                            ],
-                          ),
-                        ],
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
-      );
-    },
-  );
+            );
+          },
+        );
+      },
+    );
+  }
 
-  // ------------------------------ Build ------------------------------
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -880,7 +819,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         actions: [
-          // 정렬 옵션 버튼
           PopupMenuButton<SortOption>(
             icon: Icon(Icons.sort, color: Colors.grey[700]),
             onSelected: (SortOption option) {
@@ -908,13 +846,11 @@ class _ProductListScreenState extends State<ProductListScreen> {
                 )
                 .toList(),
           ),
-          // 주문 내역 이동
           IconButton(
             tooltip: '주문 내역',
             icon: Icon(Icons.receipt_long, color: Colors.grey[700]),
             onPressed: () => Navigator.pushNamed(context, '/orders'),
           ),
-          // 장바구니
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: Consumer<CartProvider>(
@@ -933,46 +869,101 @@ class _ProductListScreenState extends State<ProductListScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // 검색 및 필터 섹션
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 검색바
-                _buildSearchForm(),
-                const SizedBox(height: 16),
-                // 다중 카테고리 선택
-                _buildMultiCategoryChips(),
-                const SizedBox(height: 16),
-                // 가격 범위 슬라이더
-                _buildPriceRangeSlider(),
-                const SizedBox(height: 8),
-                // 좋아요 필터
-                _buildFavoriteFilter(),
-                if (_errorMessage.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      _errorMessage,
-                      style: const TextStyle(color: Colors.red),
-                    ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 검색바는 항상 표시
+                  _buildSearchForm(),
+                  const SizedBox(height: 16),
+
+                  // 필터 보기 토글 버튼
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.filter_list,
+                            color: Colors.grey[700],
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            '필터 보기',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                      TextButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            _showFilters = !_showFilters;
+                          });
+                        },
+                        icon: Icon(
+                          _showFilters
+                              ? Icons.keyboard_arrow_up
+                              : Icons.keyboard_arrow_down,
+                          color: Colors.blue,
+                        ),
+                        label: Text(
+                          _showFilters ? '숨기기' : '보기',
+                          style: const TextStyle(
+                            color: Colors.blue,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-              ],
+
+                  // 필터 영역 - 토글로 보이기/숨기기
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 300),
+                    height: _showFilters ? null : 0,
+                    child: _showFilters
+                        ? Column(
+                            children: [
+                              const SizedBox(height: 16),
+                              _buildMultiCategoryChips(),
+                              const SizedBox(height: 16),
+                              _buildPriceRangeSlider(),
+                              const SizedBox(height: 8),
+                              _buildFavoriteFilter(),
+                            ],
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+
+                  if (_errorMessage.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        _errorMessage,
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          // 상품 목록
-          Expanded(
-            child: _isLoading
-                ? _buildShimmerGrid()
-                : filteredList.isEmpty
-                ? _buildEmptyState()
-                : _buildProductGrid(),
-          ),
-        ],
+            Expanded(
+              child: _isLoading
+                  ? _buildShimmerGrid()
+                  : filteredList.isEmpty
+                  ? _buildEmptyState()
+                  : _buildProductGrid(),
+            ),
+          ],
+        ),
       ),
     );
   }

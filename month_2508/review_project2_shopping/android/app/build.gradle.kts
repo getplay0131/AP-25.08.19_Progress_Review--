@@ -8,7 +8,7 @@ plugins {
 android {
     namespace = "com.shopping.review_project2_shopping"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = "27.0.12077973" // 플러그인 호환성을 위해 최신 NDK 버전으로 업데이트
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

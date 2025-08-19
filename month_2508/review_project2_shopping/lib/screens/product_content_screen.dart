@@ -6,15 +6,16 @@
 // 설계 메모:
 //   - 장바구니 추가 시 이미 존재하면 재추가 차단 (중복 방지)
 //   - CartItem.fromProduct 이용해 스냅샷 생성 (원본 product 변경 영향 최소화)
-//   - 컬럼 레이아웃: 상품정보(상단) -> 이미지(중간) -> 장바구니버튼(하단)
+//   - 컬럼 레이아웃: 상품정보(상단) -> 이미지(중간 전체 공간 활용) -> 장바구니버튼(하단)
+//   - AppTheme 기반 일관된 디자인 시스템 적용
+//   - 이미지 크기 문제 해결로 전체 공간 활용
 // ============================================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:review_project2_shopping/models/product.dart';
-import 'package:review_project2_shopping/models/cartItem.dart';
+import 'package:review_project2_shopping/models/cart_item.dart';
 import 'package:review_project2_shopping/models/cart_provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:shimmer/shimmer.dart';
+import 'package:review_project2_shopping/utils/app_theme.dart';
 
 class ProductContentScreen extends StatelessWidget {
   const ProductContentScreen({Key? key}) : super(key: key);
@@ -26,32 +27,36 @@ class ProductContentScreen extends StatelessWidget {
     final product? item = args?['product'] as product?; // 전달된 상품
 
     if (item == null) {
-      return const Scaffold(body: Center(child: Text('상품 정보가 없습니다.')));
+      return Scaffold(
+        backgroundColor: AppTheme.backgroundColor,
+        body: AppWidgets.errorWidget(
+          message: '상품 정보를 불러올 수 없습니다.',
+          onRetry: () => Navigator.pop(context),
+          retryButtonText: '돌아가기',
+        ),
+      );
     }
 
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: AppTheme.backgroundColor,
       appBar: AppBar(
-        title: Text(
-          '상품 상세',
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            color: Colors.grey[800],
-          ),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: IconThemeData(color: Colors.grey[800]),
+        title: Text('상품 상세', style: AppTheme.headingSmall),
+        backgroundColor: AppTheme.surfaceColor,
+        elevation: AppTheme.elevationLow,
+        iconTheme: IconThemeData(color: AppTheme.textPrimaryColor),
         actions: [
           Padding(
-            padding: const EdgeInsets.all(8.0),
+            padding: const EdgeInsets.all(AppTheme.spacingS),
             child: Consumer<CartProvider>(
               builder: (context, cart, child) {
                 return Badge(
                   label: Text("${cart.itemCount}"),
-                  backgroundColor: Colors.red,
+                  backgroundColor: AppTheme.errorColor,
                   child: IconButton(
-                    icon: const Icon(Icons.shopping_cart_outlined),
+                    icon: Icon(
+                      Icons.shopping_cart_outlined,
+                      color: AppTheme.textPrimaryColor,
+                    ),
                     onPressed: () => Navigator.pushNamed(context, '/cart'),
                   ),
                 );
@@ -65,20 +70,9 @@ class ProductContentScreen extends StatelessWidget {
         children: [
           // ------------------ 상품 정보 영역 (상단) ------------------
           Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.grey.withOpacity(0.1),
-                  spreadRadius: 2,
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
+            margin: const EdgeInsets.all(AppTheme.spacingM),
+            padding: const EdgeInsets.all(AppTheme.spacingL),
+            decoration: AppTheme.cardDecorationElevated,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -87,58 +81,57 @@ class ProductContentScreen extends StatelessWidget {
                     Expanded(
                       child: Text(
                         item.getProductName,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
+                        style: AppTheme.headingMedium.copyWith(
+                          color: AppTheme.textPrimaryColor,
                         ),
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
+                        horizontal: AppTheme.spacingM,
+                        vertical: AppTheme.spacingS,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.blue[50],
-                        borderRadius: BorderRadius.circular(20),
+                        color: AppTheme.primaryColor.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXL),
                       ),
                       child: Text(
                         item.getCategoryType.name,
-                        style: TextStyle(
-                          color: Colors.blue[700],
-                          fontWeight: FontWeight.w500,
+                        style: AppTheme.bodyMedium.copyWith(
+                          color: AppTheme.primaryColor,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppTheme.spacingM),
                 Text(
                   item.getDescription,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey,
-                    height: 1.5,
+                  style: AppTheme.bodyLarge.copyWith(
+                    color: AppTheme.textSecondaryColor,
+                    height: 1.6,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppTheme.spacingL),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           '가격',
-                          style: TextStyle(color: Colors.grey, fontSize: 14),
+                          style: AppTheme.bodyMedium.copyWith(
+                            color: AppTheme.textSecondaryColor,
+                          ),
                         ),
+                        const SizedBox(height: AppTheme.spacingXS),
                         Text(
                           '₩${item.getPrice}',
-                          style: const TextStyle(
-                            fontSize: 24,
+                          style: AppTheme.headingMedium.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: Colors.green,
+                            color: AppTheme.successColor,
                           ),
                         ),
                       ],
@@ -146,16 +139,34 @@ class ProductContentScreen extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        const Text(
-                          '재고',
-                          style: TextStyle(color: Colors.grey, fontSize: 14),
-                        ),
                         Text(
-                          '${item.getStock}개',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: item.getStock > 0 ? Colors.blue : Colors.red,
+                          '재고',
+                          style: AppTheme.bodyMedium.copyWith(
+                            color: AppTheme.textSecondaryColor,
+                          ),
+                        ),
+                        const SizedBox(height: AppTheme.spacingXS),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppTheme.spacingM,
+                            vertical: AppTheme.spacingS,
+                          ),
+                          decoration: BoxDecoration(
+                            color: item.getStock > 10
+                                ? AppTheme.successColor.withOpacity(0.1)
+                                : AppTheme.warningColor.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusM,
+                            ),
+                          ),
+                          child: Text(
+                            '${item.getStock}개',
+                            style: AppTheme.bodyLarge.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: item.getStock > 10
+                                  ? AppTheme.successColor
+                                  : AppTheme.warningColor,
+                            ),
                           ),
                         ),
                       ],
@@ -165,23 +176,13 @@ class ProductContentScreen extends StatelessWidget {
               ],
             ),
           ),
-          // ------------------ 상품 이미지 영역 (중간, 화면 크기에 맞게 확장) ------------------
+          // ------------------ 상품 이미지 영역 (중간, 전체 공간 활용) ------------------
           Expanded(
             child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withOpacity(0.2),
-                    spreadRadius: 2,
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
+              margin: const EdgeInsets.symmetric(horizontal: AppTheme.spacingM),
+              decoration: AppTheme.cardDecorationElevated,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppTheme.radiusL),
                 child: item.getImageUrl.isNotEmpty
                     ? Image.asset(
                         item.getImageUrl,
@@ -190,22 +191,28 @@ class ProductContentScreen extends StatelessWidget {
                         height: double.infinity,
                         errorBuilder: (context, error, stackTrace) {
                           return Container(
-                            color: Colors.grey[300],
-                            child: const Center(
+                            color: AppTheme.backgroundColor,
+                            child: Center(
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Icon(
                                     Icons.image_not_supported,
-                                    size: 64,
-                                    color: Colors.grey,
+                                    size: 80,
+                                    color: AppTheme.textHintColor,
                                   ),
-                                  SizedBox(height: 8),
+                                  const SizedBox(height: AppTheme.spacingM),
                                   Text(
                                     '이미지 로드 실패',
-                                    style: TextStyle(
-                                      color: Colors.grey,
-                                      fontSize: 16,
+                                    style: AppTheme.bodyLarge.copyWith(
+                                      color: AppTheme.textSecondaryColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppTheme.spacingS),
+                                  Text(
+                                    '네트워크 연결을 확인해주세요',
+                                    style: AppTheme.bodyMedium.copyWith(
+                                      color: AppTheme.textHintColor,
                                     ),
                                   ),
                                 ],
@@ -215,18 +222,28 @@ class ProductContentScreen extends StatelessWidget {
                         },
                       )
                     : Container(
-                        color: Colors.grey[300],
-                        child: const Center(
+                        color: AppTheme.backgroundColor,
+                        child: Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.image, size: 64, color: Colors.grey),
-                              SizedBox(height: 8),
+                              Icon(
+                                Icons.image,
+                                size: 80,
+                                color: AppTheme.textHintColor,
+                              ),
+                              const SizedBox(height: AppTheme.spacingM),
                               Text(
-                                '이미지 없음',
-                                style: TextStyle(
-                                  color: Colors.grey,
-                                  fontSize: 16,
+                                '상품 업로드 중...',
+                                style: AppTheme.bodyLarge.copyWith(
+                                  color: AppTheme.textSecondaryColor,
+                                ),
+                              ),
+                              const SizedBox(height: AppTheme.spacingS),
+                              Text(
+                                '잠시만 기다려주세요',
+                                style: AppTheme.bodyMedium.copyWith(
+                                  color: AppTheme.textHintColor,
                                 ),
                               ),
                             ],
@@ -236,14 +253,14 @@ class ProductContentScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppTheme.spacingL),
         ],
       ),
       // ------------------ 장바구니 버튼 (하단 고정) ------------------
       bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(AppTheme.spacingL),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppTheme.surfaceColor,
           boxShadow: [
             BoxShadow(
               color: Colors.grey.withOpacity(0.2),
@@ -256,47 +273,110 @@ class ProductContentScreen extends StatelessWidget {
         child: Consumer<CartProvider>(
           builder: (context, cartProvider, _) {
             final inCart = cartProvider.isInCart(item.getProductId);
-            return ElevatedButton(
-              onPressed: () {
-                if (!inCart && item.getStock > 0) {
-                  final cartItem = CartItem.fromProduct(item, quantity: 1);
-                  cartProvider.addItem(cartItem);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: const Text('장바구니에 추가되었습니다.'),
-                      backgroundColor: Colors.green,
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+            final isOutOfStock = item.getStock <= 0;
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 상태 정보 표시
+                if (inCart || isOutOfStock)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppTheme.spacingS,
+                    ),
+                    margin: const EdgeInsets.only(bottom: AppTheme.spacingM),
+                    decoration: BoxDecoration(
+                      color: inCart
+                          ? AppTheme.primaryColor.withOpacity(0.1)
+                          : AppTheme.errorColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusM),
+                    ),
+                    child: Text(
+                      inCart ? '✓ 이미 장바구니에 담긴 상품입니다' : '⚠ 품절된 상품입니다',
+                      style: AppTheme.bodyMedium.copyWith(
+                        color: inCart
+                            ? AppTheme.primaryColor
+                            : AppTheme.errorColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                // 장바구니 추가 버튼
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: (!inCart && !isOutOfStock)
+                        ? () {
+                            final cartItem = CartItem.fromProduct(
+                              item,
+                              quantity: 1,
+                            );
+                            cartProvider.addItem(cartItem);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.check_circle,
+                                      color: Colors.white,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: AppTheme.spacingS),
+                                    const Expanded(
+                                      child: Text('장바구니에 추가되었습니다.'),
+                                    ),
+                                  ],
+                                ),
+                                backgroundColor: AppTheme.successColor,
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppTheme.radiusM,
+                                  ),
+                                ),
+                                action: SnackBarAction(
+                                  label: '장바구니 보기',
+                                  textColor: Colors.white,
+                                  onPressed: () {
+                                    Navigator.pushNamed(context, '/cart');
+                                  },
+                                ),
+                              ),
+                            );
+                          }
+                        : null,
+                    style: AppTheme.primaryButtonStyle.copyWith(
+                      backgroundColor: WidgetStateProperty.all(
+                        // MaterialStateProperty → WidgetStateProperty 수정
+                        inCart
+                            ? AppTheme.textSecondaryColor
+                            : isOutOfStock
+                            ? AppTheme.errorColor.withValues(
+                                alpha: 0.6,
+                              ) // withOpacity → withValues 수정
+                            : AppTheme.primaryColor,
+                      ),
+                      padding: WidgetStateProperty.all(
+                        // MaterialStateProperty → WidgetStateProperty 수정
+                        const EdgeInsets.symmetric(vertical: AppTheme.spacingM),
                       ),
                     ),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: inCart
-                    ? Colors.grey[400]
-                    : item.getStock > 0
-                    ? Colors.blue
-                    : Colors.red[300],
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                    child: Text(
+                      inCart
+                          ? '장바구니에 있음'
+                          : isOutOfStock
+                          ? '품절'
+                          : '장바구니에 추가',
+                      style: AppTheme.bodyLarge.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
                 ),
-                elevation: 0,
-              ),
-              child: Text(
-                inCart
-                    ? '장바구니에 있음'
-                    : item.getStock > 0
-                    ? '장바구니에 추가'
-                    : '품절',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              ],
             );
           },
         ),

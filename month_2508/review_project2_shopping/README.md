@@ -1,16 +1,164 @@
-# review_project2_shopping
+# 복습 미니 쇼핑몰 📱
 
-A new Flutter project.
+Flutter로 개발된 쇼핑몰 애플리케이션입니다. 상품 탐색부터 주문 완료까지의 전체 쇼핑 플로우를 제공하며, 사용자 등급 시스템과 할인 혜택을 포함한 완전한 전자상거래 기능을 구현했습니다.
 
-## Getting Started
+## 🎯 주요 기능
 
-This project is a starting point for a Flutter application.
+### 📦 상품 관리
+- **상품 목록 조회**: 다양한 카테고리별 상품 그리드 뷰
+- **상품 검색**: 이름, 설명, 가격, 카테고리 통합 검색
+- **다중 카테고리 필터링**: 전자제품, 의류, 홈&리빙, 뷰티, 스포츠, 완구
+- **가격 범위 슬라이더**: 원하는 가격대의 상품만 필터링
+- **정렬 기능**: 이름순, 가격순(오름차순/내림차순), 재고순, 인기순
+- **상품 상세 정보**: 이미지, 설명, 가격, 재고 상태 표시
 
-A few resources to get you started if this is your first Flutter project:
+### 🛒 장바구니 시스템
+- **장바구니 추가/삭제**: 상품을 장바구니에 담고 관리
+- **수량 조절**: 장바구니 내에서 상품 수량 증감
+- **실시간 금액 계산**: 상품별 라인 총액 및 전체 금액 자동 계산
+- **상품 이미지 표시**: 구매 유도를 위한 시각적 요소
+- **즉시 UI 반영**: 상태 변경 시 새로고침 없이 즉시 업데이트
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+### ❤️ 즐겨찾기
+- **좋아요 기능**: 관심 상품을 즐겨찾기로 등록
+- **좋아요 필터**: 좋아요한 상품만 별도로 조회 가능
+- **영속적 저장**: 앱 재시작 후에도 좋아요 상태 유지
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+### 📋 주문 시스템
+- **주문자 정보 관리**: 이름, 전화번호, 주소 입력 및 수정
+- **자동 금액 계산**: 상품금액, 할인, 배송비 자동 계산
+- **주문 확정**: 결제 프로세스 및 주문 완료 처리
+- **주문 내역 저장**: 모든 주문 정보 영구 보관
+
+### 👤 사용자 프로필 & 등급 시스템
+- **3단계 등급제**: BRONZE → SILVER → GOLD
+- **등급별 혜택**:
+  - BRONZE: 할인 없음, 배송비 3,000원
+  - SILVER: 5% 할인, 배송비 2,000원
+  - GOLD: 10% 할인, 무료배송
+- **누적 구매금액**: 구매할 때마다 자동 누적하여 등급 승급
+- **프로필 정보**: 이름, 전화번호, 주소 정보 관리
+
+### 📊 주문 내역
+- **전체 주문 내역**: 모든 주문을 시간순으로 조회
+- **상세 정보 확장**: 주문 상품, 배송지, 결제 정보 상세 표시
+- **주문 상태**: 결제 대기, 결제 완료, 주문 취소 상태 관리
+
+## 🏗️ 기술 스택
+
+### Frontend
+- **Flutter**: UI 프레임워크
+- **Provider**: 상태 관리
+- **Material Design 3**: 디자인 시스템
+
+### 주요 패키지
+- `provider`: 상태 관리
+- `shared_preferences`: 로컬 데이터 저장
+- `cached_network_image`: 이미지 최적화
+- `shimmer`: 로딩 UI 효과
+
+## 📁 프로젝트 구조
+
+```
+lib/
+├── main.dart                    # 앱 진입점 및 전역 설정
+├── models/                      # 데이터 모델 및 상태 관리
+│   ├── product.dart            # 상품 모델
+│   ├── cart_item.dart          # 장바구니 아이템 모델
+│   ├── cart_provider.dart      # 장바구니 상태 관리
+│   ├── favorite_provider.dart  # 즐겨찾기 상태 관리
+│   ├── order.dart              # 주문 모델
+│   ├── order_item.dart         # 주문 아이템 모델
+│   ├── order_provider.dart     # 주문 상태 관리
+│   ├── user_profile.dart       # 사용자 프로필 모델
+│   └── user_provider.dart      # 사용자 상태 관리
+├── screens/                     # UI 화면
+│   ├── product_list_screen.dart      # 상품 목록 화면
+│   ├── product_content_screen.dart   # 상품 상세 화면
+│   ├── cart_screen.dart              # 장바구니 화면
+│   ├── order_screen.dart             # 주문 화면
+│   └── order_history_screen.dart     # 주문 내역 화면
+└── utils/                       # 유틸리티
+    ├── app_theme.dart          # 앱 테마 및 디자인 시스템
+    └── shared_prefs_util.dart  # 로컬 저장소 유틸리티
+```
+
+## 🎨 UI/UX 특징
+
+### 디자인 시스템
+- **일관된 색상 팔레트**: Material Design 3.0 기반
+- **반응형 레이아웃**: 다양한 화면 크기 대응
+- **접근성 고려**: 충분한 색상 대비와 터치 영역
+
+### 사용자 경험
+- **직관적 네비게이션**: 하단 네비게이션과 앱바 통합
+- **실시간 피드백**: 모든 액션에 대한 즉각적인 시각적 피드백
+- **로딩 상태 표시**: Shimmer 효과로 자연스러운 로딩 경험
+- **에러 처리**: 친화적인 에러 메시지와 재시도 옵션
+
+### 시각적 요소
+- **상품 이미지**: 실제 상품 사진으로 현실감 제공
+- **카드 기반 레이아웃**: 정보의 명확한 구분과 가독성
+- **애니메이션**: 부드러운 화면 전환과 상태 변경
+
+## 📱 주요 화면
+
+1. **상품 목록**: 그리드 뷰로 상품 탐색, 검색 및 필터링
+2. **상품 상세**: 상품 정보 확인 및 장바구니 추가
+3. **장바구니**: 선택한 상품 관리 및 수량 조절
+4. **주문하기**: 주문자 정보 입력 및 결제 금액 확인
+5. **주문 내역**: 과거 주문 기록 조회 및 상세 정보
+
+## 🚀 실행 방법
+
+1. **프로젝트 클론**
+   ```bash
+   git clone [repository-url]
+   cd review_project2_shopping
+   ```
+
+2. **의존성 설치**
+   ```bash
+   flutter pub get
+   ```
+
+3. **앱 실행**
+   ```bash
+   flutter run
+   ```
+
+## 💾 데이터 저장
+
+- **로컬 저장**: SharedPreferences를 활용한 영구 데이터 저장
+- **상태 관리**: Provider 패턴으로 앱 전역 상태 관리
+- **데이터 지속성**: 앱 재시작 후에도 장바구니, 즐겨찾기, 주문내역 유지
+
+## 🔧 개발 환경
+
+- **Flutter SDK**: 3.8.1+
+- **Dart**: 3.0+
+- **IDE**: Android Studio / VS Code
+- **플랫폼**: Android, iOS 지원
+
+## 📝 주요 개발 사항
+
+### 상태 관리 최적화
+- Provider 패턴으로 전역 상태 통합 관리
+- Consumer를 통한 선택적 UI 업데이트
+- 메모리 효율성을 위한 dispose 처리
+
+### 성능 최적화
+- 이미지 캐싱으로 네트워크 트래픽 감소
+- Shimmer 효과로 로딩 시간 체감 단축
+- 즉시 UI 반영으로 사용자 경험 향상
+
+### 코드 품질
+- 상세한 주석으로 코드 가독성 향상
+- 모듈화된 컴포넌트 설계
+- 에러 처리 및 예외 상황 대응
+
+---
+
+**개발자**: Flutter 학습 프로젝트  
+**목적**: 실무형 쇼핑몰 앱 개발 경험 축적  
+**특징**: 완전한 전자상거래 플로우 구현

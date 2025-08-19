@@ -16,6 +16,7 @@ import 'package:review_project2_shopping/models/cart_provider.dart';
 import 'package:review_project2_shopping/models/order_provider.dart';
 import 'package:review_project2_shopping/models/user_provider.dart';
 import 'package:review_project2_shopping/models/user_profile.dart';
+import 'package:review_project2_shopping/utils/app_theme.dart';
 
 class OrderScreen extends StatefulWidget {
   const OrderScreen({Key? key}) : super(key: key);
@@ -38,6 +39,7 @@ class _OrderScreenState extends State<OrderScreen> {
   int _shippingFee = 0; // 배송비
   int _finalAmount = 0; // 최종 결제 금액
   bool _editProfile = false; // 프로필 수정 모드 여부
+  bool _isProcessing = false; // 결제 처리 중복 방지
 
   // ------------------------------ Lifecycle -------------------------------
   @override
@@ -84,59 +86,144 @@ class _OrderScreenState extends State<OrderScreen> {
 
   // ------------------------------ Submit / Payment ------------------------
   Future<void> _submit() async {
-    if (_items.isEmpty) return;
-    final userProv = Provider.of<UserProvider>(context, listen: false);
-    final profile = userProv.profile;
+    if (_items.isEmpty || _isProcessing) return;
 
-    // 프로필 입력 필요 / 수정 모드 시 검증 및 저장
-    if (!profile.isComplete || _editProfile) {
-      if (!_formKey.currentState!.validate()) return;
-      await userProv.updateProfile(
-        name: _nameCtrl.text.trim(),
-        phone: _phoneCtrl.text.trim(),
-        address: _addressCtrl.text.trim(),
-      );
-    }
+    setState(() => _isProcessing = true);
 
-    _recalculate();
-    final newProfile = userProv.profile;
+    try {
+      final userProv = Provider.of<UserProvider>(context, listen: false);
+      final profile = userProv.profile;
 
-    final order = Order(
-      orderId: DateTime.now().millisecondsSinceEpoch.toString(),
-      buyerName: newProfile.name ?? '',
-      buyerPhone: newProfile.phone ?? '',
-      buyerAddress: newProfile.address ?? '',
-      items: _items,
-      subtotal: _subtotal,
-      discountRate: newProfile.discountRate,
-      shippingFee: _shippingFee,
-      finalAmount: _finalAmount,
-    )..markPaid();
+      // 프로필 입력 필요 / 수정 모드 시 검증 및 저장
+      if (!profile.isComplete || _editProfile) {
+        if (!_formKey.currentState!.validate()) {
+          setState(() => _isProcessing = false);
+          return;
+        }
+        await userProv.updateProfile(
+          name: _nameCtrl.text.trim(),
+          phone: _phoneCtrl.text.trim(),
+          address: _addressCtrl.text.trim(),
+        );
+      }
 
-    // 저장 흐름
-    final orderProvider = Provider.of<OrderProvider>(context, listen: false);
-    await orderProvider.addOrder(order);
-    await userProv.addSpent(_finalAmount);
+      _recalculate();
+      final newProfile = userProv.profile;
 
-    // 장바구니 정리
-    Provider.of<CartProvider>(context, listen: false).clearCart();
+      final order = Order(
+        orderId: DateTime.now().millisecondsSinceEpoch.toString(),
+        buyerName: newProfile.name ?? '',
+        buyerPhone: newProfile.phone ?? '',
+        buyerAddress: newProfile.address ?? '',
+        items: _items,
+        subtotal: _subtotal,
+        discountRate: newProfile.discountRate,
+        shippingFee: _shippingFee,
+        finalAmount: _finalAmount,
+      )..markPaid();
 
-    if (!mounted) return;
-    await showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('결제 완료'),
-        content: const Text('결제되었습니다! 곧 고객님께 인사드릴게요!'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('확인'),
+      // 저장 흐름
+      final orderProvider = Provider.of<OrderProvider>(context, listen: false);
+      await orderProvider.addOrder(order);
+      await userProv.addSpent(_finalAmount);
+
+      // 장바구니 정리
+      if (mounted) {
+        // mounted 체크 추가
+        Provider.of<CartProvider>(context, listen: false).clearCart();
+      }
+
+      if (!mounted) return; // async gap 해결
+
+      await showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusL),
           ),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+          title: Row(
+            children: [
+              Icon(Icons.check_circle, color: AppTheme.successColor, size: 28),
+              const SizedBox(width: AppTheme.spacingS),
+              Text(
+                '결제 완료',
+                style: AppTheme.headingSmall.copyWith(
+                  color: AppTheme.successColor,
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '결제되었습니다! 곧 고객님께 인사드릴게요!',
+                style: AppTheme.bodyLarge,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppTheme.spacingM),
+              Container(
+                padding: const EdgeInsets.all(AppTheme.spacingM),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryColor.withValues(
+                    alpha: 0.1,
+                  ), // withOpacity → withValues 수정
+                  borderRadius: BorderRadius.circular(AppTheme.radiusM),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      '주문번호',
+                      style: AppTheme.bodySmall.copyWith(
+                        color: AppTheme.textSecondaryColor,
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.spacingXS),
+                    Text(
+                      order.orderId,
+                      style: AppTheme.bodyMedium.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.primaryColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                style: AppTheme.primaryButtonStyle,
+                child: const Text('확인'),
+              ),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted) return; // async gap 해결
+      Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+    } catch (e) {
+      if (mounted) {
+        // mounted 체크 추가
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('결제 처리 중 오류가 발생했습니다: $e'),
+            backgroundColor: AppTheme.errorColor,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        // mounted 체크 추가
+        setState(() => _isProcessing = false);
+      }
+    }
   }
 
   // ------------------------------ Dispose ---------------------------------

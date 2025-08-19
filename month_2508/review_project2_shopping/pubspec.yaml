@@ -1,5 +1,5 @@
 name: review_project2_shopping
-description: "A new Flutter project."
+description: "복습 미니 쇼핑몰 - Flutter로 개발된 완전한 전자상거래 애플리케이션"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

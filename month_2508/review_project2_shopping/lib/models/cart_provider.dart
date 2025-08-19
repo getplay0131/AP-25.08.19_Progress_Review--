@@ -5,11 +5,12 @@
 // 흐름(Flow): 생성자 -> 로컬로드(reloadCart) -> find/add/update/remove -> save+notify
 // 설계 메모:
 //   - 내부 리스트 _cartItems 직접 노출 방지 (불변 List 반환)
-//   - _saveAndNotify 로 저장 + 알림 결합하여 중복 최소화
+//   - notifyListeners()를 즉시 호출하여 UI 반응성 최적화
 //   - SharedPreferences 직렬화 단순 JSON (성능/충돌 단순 요구)
+//   - 초기 장바구니 새로고침 문제 해결: 상태 변경 시 즉시 UI 업데이트
 // ============================================================================
 import 'package:flutter/material.dart';
-import 'package:review_project2_shopping/models/cartItem.dart';
+import 'package:review_project2_shopping/models/cart_item.dart'; // 수정된 import 경로
 import 'dart:convert';
 import 'package:review_project2_shopping/utils/shared_prefs_util.dart';
 
@@ -27,7 +28,7 @@ class CartProvider extends ChangeNotifier {
   // ========================================================================
   final dynamic object; // (예약 필드) 확장/DI 목적 - 현재 비즈니스 로직 비의존
   List<CartItem> _cartItems = []; // 내부 보관 리스트 (직접 수정 차단)
-  bool _isLoading = true; // 비동기 로드 상태 표시 (스켈레톤/UI 구분용)
+  bool _isLoading = false; // 비동기 로드 상태 표시 (스켈레톤/UI 구분용) - 초기값 false로 변경
 
   // ========================================================================
   // 조회 유틸: 상품 ID로 CartItem 탐색 (없으면 null)
@@ -44,6 +45,7 @@ class CartProvider extends ChangeNotifier {
   // ========================================================================
   // 추가: 존재 시 수량 증가 / 미존재 시 신규 삽입
   // ProductContentScreen에서 "장바구니에 추가" 버튼 클릭 시 호출
+  // 즉시 UI 반영을 위해 notifyListeners() 먼저 호출 후 저장
   // ========================================================================
   void addItem(CartItem item) {
     final existing = findItem(item.productId);
@@ -52,7 +54,9 @@ class CartProvider extends ChangeNotifier {
     } else {
       _cartItems.add(item); // 새로운 아이템 추가
     }
-    _saveAndNotify(); // 변경사항 저장 및 UI 업데이트
+    // 즉시 UI 업데이트를 위해 notifyListeners()를 먼저 호출
+    notifyListeners();
+    _saveCart(); // 비동기 저장은 백그라운드에서
   }
 
   // ========================================================================
@@ -64,7 +68,8 @@ class CartProvider extends ChangeNotifier {
     if (item == null) return; // 아이템이 없으면 무시
 
     item.increment(); // CartItem의 수량 증가 메서드 활용
-    _saveAndNotify(); // 상태 저장 및 UI 업데이트
+    notifyListeners(); // 즉시 UI 업데이트
+    _saveCart(); // 백그라운드 저장
   }
 
   void decrementQuantity(String productId) {
@@ -73,7 +78,8 @@ class CartProvider extends ChangeNotifier {
 
     if (item.quantity > 1) {
       item.decrement(); // 수량 감소
-      _saveAndNotify();
+      notifyListeners();
+      _saveCart();
     } else {
       removeItem(productId); // 1 -> 0 은 제거로 해석
     }
@@ -85,7 +91,8 @@ class CartProvider extends ChangeNotifier {
   // ========================================================================
   void removeItem(String productId) {
     _cartItems.removeWhere((cartItem) => cartItem.productId == productId);
-    _saveAndNotify(); // 삭제 후 상태 동기화
+    notifyListeners(); // 즉시 UI 업데이트
+    _saveCart(); // 백그라운드 저장
   }
 
   // ========================================================================
@@ -98,7 +105,8 @@ class CartProvider extends ChangeNotifier {
 
     if (quantity > 0) {
       item.quantity = quantity; // 양수면 수량 설정
-      _saveAndNotify();
+      notifyListeners();
+      _saveCart();
     } else {
       removeItem(productId); // 0 이하면 아이템 제거
     }
@@ -110,7 +118,8 @@ class CartProvider extends ChangeNotifier {
   // ========================================================================
   void clearCart() {
     _cartItems.clear(); // 모든 아이템 제거
-    _saveAndNotify(); // 빈 상태로 저장 및 UI 업데이트
+    notifyListeners(); // 즉시 UI 업데이트
+    _saveCart(); // 백그라운드 저장
   }
 
   // ========================================================================
@@ -128,46 +137,46 @@ class CartProvider extends ChangeNotifier {
   bool get isLoading => _isLoading; // 로딩 상태 (Shimmer 표시 판단용)
 
   // ========================================================================
-  // 내부 공용: 저장 + notify 묶음
-  // 모든 상태 변경 후 일관된 저장/알림 처리
-  // ========================================================================
-  Future<void> _saveAndNotify() async {
-    await _saveCart(); // SharedPreferences에 저장
-    notifyListeners(); // 모든 Consumer 위젯에 업데이트 알림
-  }
-
-  // ========================================================================
   // 직렬화 저장: JSON 형태로 SharedPreferences에 영속화
   // 앱 재시작 시에도 장바구니 내용 유지
+  // 비동기 처리로 UI 블로킹 방지
   // ========================================================================
   Future<void> _saveCart() async {
-    final cartJson = jsonEncode(_cartItems.map((e) => e.toJson()).toList());
-    await SharedPrefsUtil.saveString('cart_items', cartJson);
+    try {
+      final cartJson = jsonEncode(_cartItems.map((e) => e.toJson()).toList());
+      await SharedPrefsUtil.saveString('cart_items', cartJson);
+    } catch (e) {
+      // 저장 실패해도 메모리 상태는 유지 (일시적 오류 대응)
+      debugPrint('Cart 저장 실패: $e');
+    }
   }
 
   // ========================================================================
   // 역직렬화 로드: SharedPreferences에서 장바구니 복원
   // 예외 발생 시 빈 배열로 대체하여 앱 크래시 방지
+  // 로딩 상태 최소화로 초기 UI 반응성 개선
   // ========================================================================
   Future<void> _loadCart() async {
-    _isLoading = true; // 로딩 시작 알림
-    notifyListeners();
+    try {
+      final cartJson = await SharedPrefsUtil.loadString('cart_items');
+      final decoded = SharedPrefsUtil.decodeJson(cartJson);
 
-    final cartJson = await SharedPrefsUtil.loadString('cart_items');
-    final decoded = SharedPrefsUtil.decodeJson(cartJson);
-
-    if (decoded is List) {
-      try {
-        _cartItems = decoded.map((e) => CartItem.fromJson(e)).toList();
-      } catch (_) {
-        _cartItems = []; // 파싱 실패 시 빈 장바구니
+      if (decoded is List) {
+        try {
+          _cartItems = decoded.map((e) => CartItem.fromJson(e)).toList();
+        } catch (_) {
+          _cartItems = []; // 파싱 실패 시 빈 장바구니
+        }
+      } else {
+        _cartItems = []; // 잘못된 데이터 형식 시 빈 장바구니
       }
-    } else {
-      _cartItems = []; // 잘못된 데이터 형식 시 빈 장바구니
+    } catch (e) {
+      _cartItems = []; // 로드 실패 시 빈 장바구니
+      debugPrint('Cart 로드 실패: $e');
     }
 
-    _isLoading = false; // 로딩 완료
-    notifyListeners(); // UI 업데이트 (Shimmer -> 실제 데이터)
+    // 로딩 완료 후 즉시 UI 업데이트
+    notifyListeners();
   }
 
   // ========================================================================

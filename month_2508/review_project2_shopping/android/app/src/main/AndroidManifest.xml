@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="review_project2_shopping"
+        android:label="복습 미니 쇼핑몰"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
